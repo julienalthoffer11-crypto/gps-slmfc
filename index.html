@@ -130,6 +130,43 @@ h2{font:700 19px/1.2 var(--display);text-transform:uppercase;letter-spacing:.02e
 .install{background:var(--accent-soft);color:var(--ink);border-radius:12px;padding:12px 14px;font-size:14px;margin-top:14px;display:flex;gap:10px;align-items:flex-start}
 .install b{display:block}
 .install .x{margin-left:auto;color:var(--ink-3);font-size:20px;line-height:1;padding:0 2px}
+
+/* ===== Onglets Matchs et Entraînements ===== */
+.mpick{display:flex;gap:6px;overflow-x:auto;margin:14px -16px 0;padding:0 16px 4px;scrollbar-width:none}
+.mpick::-webkit-scrollbar{display:none}
+.mpick button{flex:none;min-width:62px;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);text-align:center;line-height:1.15}
+.mpick button b{display:block;font:700 17px/1.1 var(--display)}
+.mpick button span{font-size:11px;color:var(--ink-3);text-transform:uppercase;font-weight:600}
+.mpick button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.mpick button[aria-pressed="true"] span{color:var(--on-accent);opacity:.8}
+.raw{width:100%;border-collapse:collapse;font-size:14px;margin-top:4px}
+.raw th{text-align:right;font-size:12px;color:var(--ink-3);font-weight:600;padding:2px 0 6px}
+.raw th:first-child,.raw td:first-child{text-align:left}
+.raw td{text-align:right;padding:7px 0;border-top:1px solid var(--line)}
+.raw td:first-child{color:var(--ink-2)}
+.raw td:nth-child(2){font-weight:700;font-size:15px}
+.raw td:nth-child(3){color:var(--ink-3)}
+.subnote{font-size:12px;color:var(--ink-3);margin-top:8px}
+.radar svg{display:block;width:100%;max-width:400px;margin:0 auto;height:auto;overflow:visible}
+.radar .rl{display:flex;gap:14px;justify-content:center;font-size:12px;color:var(--ink-2);margin:4px 0 10px;flex-wrap:wrap}
+.radar .rl i{display:inline-block;width:12px;height:12px;border-radius:3px;background:color-mix(in srgb,var(--s1) 30%,transparent);border:2px solid var(--s1);margin-right:5px;vertical-align:-2px}
+.radar .rl i.r{background:none;border:2px dashed var(--s2)}
+.radar .head2{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.radar .head2 .sub{color:var(--ink-3);font-size:13px}
+.radar table{width:100%;border-collapse:collapse;font-size:13px}
+.radar th{text-align:right;font-size:11px;color:var(--ink-3);font-weight:600;padding:2px 0 5px}
+.radar th:first-child,.radar td:first-child{text-align:left}
+.radar td{text-align:right;padding:5px 0;border-top:1px solid var(--line)}
+.radar td:first-child{color:var(--ink-2)}
+.radar td:last-child{font-weight:700}
+.radar tr.on td{background:var(--accent-soft)}
+.pct-up{color:var(--s1)}
+.toggle{display:flex;background:var(--surface-2);border-radius:9px;padding:2px;gap:2px;font-size:12px}
+.toggle button{padding:5px 9px;border-radius:7px;font-weight:600;color:var(--ink-2)}
+.toggle button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.src{font-size:11px;color:var(--ink-3);margin-top:8px}
+.item.cur{outline:2px solid var(--s1);outline-offset:-1px}
+.rec .tile .d{color:var(--ink-3)}
 </style>
 </head>
 <body>
@@ -165,13 +202,19 @@ h2{font:700 19px/1.2 var(--display);text-transform:uppercase;letter-spacing:.02e
       <button type="button" data-f="E" aria-pressed="false">Entraînements</button>
     </div>
 
+    <div id="mpick" class="mpick hidden" role="group" aria-label="Choisir une séance"></div>
     <h2 id="lastTitle">Dernière séance</h2>
     <div id="last" class="card last"></div>
 
-    <h2>Ma saison</h2>
-    <div id="season" class="season"></div>
+    <div id="recWrap" class="hidden"><h2>Mes records en match</h2>
+    <div id="records" class="tiles rec"></div></div>
+    <div id="radars" class="hidden">
+      <h2>Vs mon match de référence</h2>
+      <div class="card radar" id="radarRef"></div>
+    </div>
 
-    <h2>Évolution</h2>
+    <h2 id="evoTitle">Évolution</h2>
+    <div class="chips hidden" id="days" role="group" aria-label="Jour de la semaine"></div>
     <div class="chips" id="metrics" role="group" aria-label="Donnée affichée"></div>
     <div class="card chart">
       <div id="chart"></div>
@@ -269,7 +312,7 @@ function render(){
   document.title = 'GPS · ' + d.n;
   $('updated').textContent = 'Données mises à jour le ' + new Date(d.gen).toLocaleDateString('fr-FR', {day:'numeric', month:'long'}) + ' à ' + new Date(d.gen).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'});
   document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === S.filter)));
-  renderLast(); renderSeason(); renderMetrics(); renderChart(); renderList(); renderInstall();
+  renderLast(); renderMetrics(); renderChart(); renderList(); renderInstall();
 }
 
 function renderLast(){
@@ -311,7 +354,7 @@ function renderMetrics(){
 }
 
 function renderChart(){
-  const rs = rowsF().filter(r => r[4][S.metric] != null).slice(-14), box = $('chart'), i = S.metric;
+  const rs = chartRows(), box = $('chart'), i = S.metric;
   box.replaceChildren(); $('tip').textContent = 'Touchez une barre pour voir le détail.';
   if (!rs.length){ box.append(el('p', {class:'empty'}, 'Pas de donnée à afficher.')); return; }
   const W = 340, H = 190, L = 34, R = 4, T = 10, B = 26, n = rs.length;
@@ -390,6 +433,184 @@ function renderInstall(){
 }
 
 /* ---------- Événements ---------- */
+
+/* ===== Onglets Matchs et Entraînements ===== */
+const SHORT = ['Durée','Distance','m/min','Z4','Z5','P. Load','V max','Acc > 3','Déc > 3','Acc > 4','Déc > 4'];
+const PER_MIN = [1,3,4,5,7,8,9,10];  // données de volume, ramenables à 90 min
+const JOURS = ['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+const wd = t => new Date(t).getUTCDay();
+S.pick = {M:null, E:null}; S.day = null; S.norm90 = false;
+
+// une seule ligne par séance (la plus longue si la séance est découpée)
+function sessions(ty){
+  const by = new Map();
+  for (const r of S.data.rows) if (r[2] === ty){ const o = by.get(r[1]); if (!o || (r[4][0] || 0) > (o[4][0] || 0)) by.set(r[1], r); }
+  return [...by.values()].sort((a, b) => a[1] - b[1]);
+}
+const cur = () => { const ss = sessions(S.filter); return ss.find(r => r[1] === S.pick[S.filter]) || ss[ss.length - 1]; };
+
+function chartRows(){
+  const ok = r => r[4][S.metric] != null;
+  if (S.filter === 'E') return sessions('E').filter(r => wd(r[1]) === S.day && ok(r)).slice(-14);
+  if (S.filter === 'M') return sessions('M').filter(ok).slice(-14);
+  return rowsF().filter(ok).slice(-14);
+}
+
+const _render = render;
+render = function(){
+  const one = S.filter !== 'all', c = one ? cur() : null;
+  if (S.filter === 'E' && c){
+    S.day = wd(c[1]);
+    const k = chartRows().indexOf(c); S.sel = k < 0 ? null : k;
+  } else if (S.filter === 'M' && c){
+    const k = chartRows().indexOf(c); S.sel = k < 0 ? null : k;
+  }
+  _render();
+  $('recWrap').classList.toggle('hidden', one);
+  $('lastTitle').classList.toggle('hidden', !one);
+  $('last').classList.toggle('hidden', !one);
+  if (!one) renderRecords();
+  $('radars').classList.toggle('hidden', S.filter !== 'M');
+  $('mpick').classList.toggle('hidden', !one);
+  $('days').classList.toggle('hidden', S.filter !== 'E');
+  $('evoTitle').textContent = S.filter === 'E' ? 'Évolution · même jour' : 'Évolution';
+  if (one){ renderPick(); renderSession(); markList(); }
+  if (S.filter === 'M') renderRadars();
+  if (S.filter === 'E') renderDays();
+};
+
+function renderPick(){
+  const ss = sessions(S.filter), c = cur(), box = $('mpick');
+  box.replaceChildren(...ss.slice().reverse().map(r => el('button', {type:'button', 'aria-pressed':String(r === c), onclick:() => { S.pick[S.filter] = r[1]; render(); }},
+    el('b', null, fmtDate(r[1], {day:'2-digit', month:'2-digit'})), el('span', null, fmtDate(r[1], {weekday:'short'})))));
+  const on = box.querySelector('[aria-pressed="true"]'); if (on) on.scrollIntoView({block:'nearest', inline:'nearest'});
+}
+
+function renderDays(){
+  const present = new Set(sessions('E').map(r => wd(r[1])));
+  const order = [1,2,3,4,5,6,0].filter(d => present.has(d));
+  $('days').replaceChildren(...order.map(d => el('button', {type:'button', class:'chip', 'aria-pressed':String(d === S.day), onclick:() => {
+    // choisir un jour affiche le dernier entraînement de ce jour-là
+    const last = sessions('E').filter(r => wd(r[1]) === d).pop(); if (last){ S.pick.E = last[1]; render(); }
+  }}, JOURS[d].charAt(0).toUpperCase() + JOURS[d].slice(1) + 's')));
+}
+
+function renderSession(){
+  const r = cur(), box = $('last'), isM = S.filter === 'M', ss = sessions(S.filter);
+  $('lastTitle').textContent = (r === ss[ss.length - 1] ? 'Dernier ' : '') + (isM ? 'match' : 'entraînement');
+  if (r !== ss[ss.length - 1]) $('lastTitle').textContent = isM ? 'Match' : 'Entraînement';
+  box.replaceChildren();
+  if (!r){ box.append(el('p', {class:'empty'}, isM ? 'Aucun match pour le moment.' : 'Aucun entraînement pour le moment.')); return; }
+  box.append(
+    el('div', {class:'head'},
+      el('div', null, el('div', {class:'date'}, fmtDate(r[1], {weekday:'long', day:'numeric', month:'long'})),
+        el('div', {class:'sub'}, isM ? 'Temps de jeu : ' + nf(r[4][0]) + ' min' : [r[3], r[4][0] != null ? nf(r[4][0]) + ' min' : null].filter(Boolean).join(' · '))),
+      el('span', {class:'badge' + (isM ? ' m' : '')}, isM ? 'Match' : 'Entraînement')),
+    el('table', {class:'raw num'},
+      el('thead', null, el('tr', null, el('th', null, 'Donnée brute'), el('th', null, 'Moi'), el('th', null, r[6] > 1 ? 'Moy. équipe' : ''))),
+      el('tbody', null, LABELS.map((lab, i) => el('tr', null,
+        el('td', null, lab + (UNITS[i] ? ' (' + UNITS[i] + ')' : '')),
+        el('td', null, nf(r[4][i], DEC[i])),
+        el('td', null, r[6] > 1 ? nf(r[5][i], DEC[i]) : ''))))),
+    r[6] > 1 ? el('p', {class:'subnote'}, 'Moyenne des ' + r[6] + ' joueurs équipés sur ' + (isM ? 'ce match.' : 'cette séance.')) : null);
+}
+
+function val(r, i){
+  const v = r[4][i];
+  if (v == null) return null;
+  return S.norm90 && PER_MIN.includes(i) && r[4][0] ? v * 90 / r[4][0] : v;
+}
+
+function renderRadars(){
+  const r = cur(); if (!r) return;
+  const ref = S.data.ref || [];
+  const axes = [1,2,3,4,5,6,7,8,9,10].map(i => ({i, me:val(r, i), ref:ref[i - 1]})).filter(a => a.ref);
+  radarCard($('radarRef'), r, axes, 'Mon match de référence',
+    S.data.ref ? null : 'Ton match de référence n’est pas encore renseigné par le staff.');
+}
+
+function radarCard(box, r, axes, refName, emptyMsg){
+  box.replaceChildren();
+  if (emptyMsg){ box.append(el('p', {class:'empty'}, emptyMsg)); return; }
+  const short = r[4][0] && r[4][0] < 80;
+  const tg = el('div', {class:'toggle', role:'group', 'aria-label':'Mode de calcul'},
+    el('button', {type:'button', 'aria-pressed':String(!S.norm90), onclick:() => { S.norm90 = false; renderRadars(); }}, 'Brut'),
+    el('button', {type:'button', 'aria-pressed':String(S.norm90), onclick:() => { S.norm90 = true; renderRadars(); }}, 'Sur 90 min'));
+  box.append(el('div', {class:'head2'},
+    el('div', {class:'sub'}, fmtDate(r[1], {day:'numeric', month:'short'}) + ' · ' + nf(r[4][0]) + ' min' + (short ? ' (match partiel)' : '')), tg));
+  const tbl = el('tbody');
+  const svg = radarSvg(axes, refName, k => { [...tbl.children].forEach((tr, j) => tr.classList.toggle('on', j === k)); });
+  box.append(svg, el('div', {class:'rl'}, el('span', null, el('i'), 'Ce match'), el('span', null, el('i', {class:'r'}), refName + ' = 100 %')));
+  axes.forEach(a => {
+    const p = a.me == null ? null : Math.round(a.me / a.ref * 100);
+    tbl.append(el('tr', null, el('td', null, LABELS[a.i] + (UNITS[a.i] ? ' (' + UNITS[a.i] + ')' : '')),
+      el('td', null, nf(a.me, DEC[a.i])), el('td', null, nf(a.ref, DEC[a.i])), el('td', null, p == null ? '–' : p + ' %')));
+  });
+  box.append(el('table', {class:'num'}, el('thead', null, el('tr', null, el('th', null, 'Donnée'), el('th', null, 'Match'), el('th', null, 'Réf.'), el('th', null, '%'))), tbl));
+  if (S.norm90) box.append(el('p', {class:'src'}, 'Sur 90 min : distances, Player Load, accélérations et décélérations ramenées à 90 minutes de jeu. Vitesse max et m/min inchangés.'));
+}
+
+function radarSvg(axes, refName, onPick){
+  const ns = 'http://www.w3.org/2000/svg', s = (t, a) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const W = 340, H = 320, cx = W / 2, cy = 160, R = 106, MAX = 150, n = axes.length;
+  const ang = k => -Math.PI / 2 + 2 * Math.PI * k / n;
+  const pt = (k, pct) => { const rr = R * Math.min(pct, MAX) / MAX; return [cx + rr * Math.cos(ang(k)), cy + rr * Math.sin(ang(k))]; };
+  const svg = s('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':'Graphique araignée : ce match comparé à ' + refName});
+  for (const p of [50, 100, 150]){
+    svg.append(s('polygon', {points:axes.map((_, k) => pt(k, p).join(',')).join(' '), fill:'none', stroke:p === 100 ? 'var(--s2)' : 'var(--line)', 'stroke-width':p === 100 ? 2 : 1, 'stroke-dasharray':p === 100 ? '5 4' : ''}));
+    const a0 = -Math.PI / 2 + Math.PI / n, rr = R * p / MAX;
+    const t = s('text', {x:cx + rr * Math.cos(a0) + 2, y:cy + rr * Math.sin(a0) - 2, 'font-size':9, fill:'var(--ink-3)'}); t.textContent = p + ' %'; svg.append(t);
+  }
+  axes.forEach((a, k) => { const [x, y] = pt(k, MAX); svg.append(s('line', {x1:cx, y1:cy, x2:x, y2:y, stroke:'var(--line)', 'stroke-width':1})); });
+  const pts = axes.map((a, k) => pt(k, a.me == null ? 0 : a.me / a.ref * 100));
+  svg.append(s('polygon', {points:pts.map(p => p.join(',')).join(' '), fill:'color-mix(in srgb, var(--s1) 28%, transparent)', stroke:'var(--s1)', 'stroke-width':2, 'stroke-linejoin':'round'}));
+  axes.forEach((a, k) => {
+    const pct = a.me == null ? null : Math.round(a.me / a.ref * 100), [px, py] = pts[k];
+    svg.append(s('circle', {cx:px, cy:py, r:4, fill:'var(--s1)', stroke:'var(--surface)', 'stroke-width':2}));
+    const [lx, ly] = pt(k, MAX + 32), cos = Math.cos(ang(k));
+    const anchor = Math.abs(cos) < .25 ? 'middle' : cos > 0 ? 'start' : 'end';
+    const g = s('g', {tabindex:0, role:'button', style:'cursor:pointer'});
+    const t1 = s('text', {x:lx, y:ly - 2, 'text-anchor':anchor, 'font-size':11, 'font-weight':600, fill:'var(--ink-2)'}); t1.textContent = SHORT[a.i];
+    const t2 = s('text', {x:lx, y:ly + 11, 'text-anchor':anchor, 'font-size':11, 'font-weight':700, fill:'var(--ink)'}); t2.textContent = pct == null ? '–' : pct + ' %';
+    g.append(s('circle', {cx:lx, cy:ly + 3, r:22, fill:'transparent'}), t1, t2);
+    g.addEventListener('click', () => onPick(k));
+    svg.append(g);
+  });
+  return svg;
+}
+
+// Toucher une séance de la liste l'affiche en haut
+function markList(){
+  const c = cur();
+  document.querySelectorAll('#list .item').forEach(it => it.classList.toggle('cur', c && +it.dataset.t === c[1]));
+}
+const _renderList = renderList;
+renderList = function(){
+  _renderList();
+  const rs = rowsF().slice().reverse();
+  document.querySelectorAll('#list .item').forEach((it, k) => {
+    it.dataset.t = rs[k][1];
+    if (S.filter === 'all') return;
+    const b = it.querySelector('button'), nb = b.cloneNode(true);
+    nb.addEventListener('click', () => { S.pick[S.filter] = rs[k][1]; render(); window.scrollTo({top:0, behavior:'smooth'}); });
+    b.replaceWith(nb);
+  });
+};
+
+
+// Meilleure valeur de chaque donnée sur tous les matchs, avec la date
+function renderRecords(){
+  const ms = sessions('M'), box = $('records');
+  if (!ms.length){ box.replaceChildren(el('p', {class:'empty'}, 'Aucun match pour le moment.')); return; }
+  box.replaceChildren(...[1,2,3,4,5,6,7,8,9,10].map(i => {
+    let best = null;
+    for (const r of ms) if (r[4][i] != null && (!best || r[4][i] > best[4][i])) best = r;
+    return el('div', {class:'tile'},
+      el('div', {class:'k'}, LABELS[i]),
+      el('div', {class:'v num'}, best ? nf(best[4][i], DEC[i]) : '–', best && UNITS[i] ? el('small', null, UNITS[i]) : null),
+      el('div', {class:'d'}, best ? fmtDate(best[1], {day:'numeric', month:'short', year:'numeric'}) : ''));
+  }));
+}
 document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { S.filter = b.dataset.f; S.sel = null; render(); }));
 $('form').addEventListener('submit', async e => {
   e.preventDefault();
